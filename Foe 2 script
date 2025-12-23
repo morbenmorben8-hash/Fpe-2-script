@@ -1,0 +1,198 @@
+-- ================= Services & Vars =================
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local player = Players.LocalPlayer
+local mouse = player:GetMouse()
+local Core = ReplicatedStorage:WaitForChild("Events"):WaitForChild("Core_Replication")
+
+-- ================= GUI =================
+local gui = Instance.new("ScreenGui")
+gui.Name = "FPE Ultimate"
+gui.Parent = game.CoreGui
+
+local frame = Instance.new("Frame", gui)
+frame.Size = UDim2.new(0, 300, 0, 380)
+frame.Position = UDim2.new(0.5, -150, 0.5, -190)
+frame.BackgroundColor3 = Color3.fromRGB(15,15,15)
+frame.BackgroundTransparency = 0.25
+frame.Active = true
+frame.Draggable = true
+Instance.new("UICorner", frame).CornerRadius = UDim.new(0,14)
+
+-- Title
+local title = Instance.new("TextLabel", frame)
+title.Size = UDim2.new(1,0,0,32)
+title.Text = "FPE Ultimate"
+title.Font = Enum.Font.GothamBold
+title.TextSize = 18
+title.TextColor3 = Color3.new(1,1,1)
+title.BackgroundTransparency = 1
+
+-- X Button
+local close = Instance.new("TextButton", frame)
+close.Size = UDim2.new(0,24,0,24)
+close.Position = UDim2.new(1,-28,0,4)
+close.Text = "X"
+close.Font = Enum.Font.GothamBold
+close.TextSize = 14
+close.TextColor3 = Color3.new(1,1,1)
+close.BackgroundColor3 = Color3.fromRGB(180,0,0)
+Instance.new("UICorner", close)
+
+-- ================= Buttons =================
+local function makeButton(text, y, color)
+	local b = Instance.new("TextButton", frame)
+	b.Position = UDim2.new(0,12,0,y)
+	b.Size = UDim2.new(1,-24,0,32)
+	b.Text = text
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 14
+	b.TextColor3 = Color3.new(1,1,1)
+	b.BackgroundColor3 = color
+	b.BackgroundTransparency = 0.2
+	Instance.new("UICorner", b)
+	return b
+end
+
+local btnCharHL   = makeButton("Highlighter → Character", 40, Color3.fromRGB(0,140,255))
+local btnObjHL    = makeButton("Highlighter → Object",    80, Color3.fromRGB(0,200,120))
+local btnDelete   = makeButton("Add Delete Tool",         120, Color3.fromRGB(255,140,0))
+local btnSpam     = makeButton("Spam Throw",              160, Color3.fromRGB(180,0,255))
+
+local btnClothAll = makeButton("Delete Cloth All",        200, Color3.fromRGB(200,60,60))
+local btnClothNear= makeButton("Delete Near Cloth",       240, Color3.fromRGB(200,120,60))
+
+-- ================= Spam Sub-Frame =================
+local spamFrame = Instance.new("Frame", frame)
+spamFrame.Position = UDim2.new(0,12,0,280)
+spamFrame.Size = UDim2.new(1,-24,0,60)
+spamFrame.BackgroundColor3 = Color3.fromRGB(40,40,40)
+spamFrame.BackgroundTransparency = 0.3
+spamFrame.Visible = false
+Instance.new("UICorner", spamFrame)
+
+local spamOn = Instance.new("TextButton", spamFrame)
+spamOn.Size = UDim2.new(0.45,-5,0,36)
+spamOn.Position = UDim2.new(0,5,0,12)
+spamOn.Text = "ON"
+spamOn.Font = Enum.Font.GothamBold
+spamOn.TextSize = 14
+spamOn.TextColor3 = Color3.new(1,1,1)
+spamOn.BackgroundColor3 = Color3.fromRGB(0,200,0)
+Instance.new("UICorner", spamOn)
+
+local spamOff = Instance.new("TextButton", spamFrame)
+spamOff.Size = UDim2.new(0.45,-5,0,36)
+spamOff.Position = UDim2.new(0.55,0,0,12)
+spamOff.Text = "OFF"
+spamOff.Font = Enum.Font.GothamBold
+spamOff.TextSize = 14
+spamOff.TextColor3 = Color3.new(1,1,1)
+spamOff.BackgroundColor3 = Color3.fromRGB(200,0,0)
+Instance.new("UICorner", spamOff)
+
+-- ================= Logic =================
+
+-- Close
+close.MouseButton1Click:Connect(function()
+	frame.Visible = not frame.Visible
+end)
+
+-- Highlighter
+local function getHighlighter()
+	local misc = ReplicatedStorage:FindFirstChild("Misc")
+	return misc and misc:FindFirstChild("Prompt_Highlighter")
+end
+
+btnCharHL.MouseButton1Click:Connect(function()
+	local hl = getHighlighter()
+	if hl and player.Character then
+		Core:FireServer("Tools","Add",hl,player.Character)
+	end
+end)
+
+btnObjHL.MouseButton1Click:Connect(function()
+	local hl = getHighlighter()
+	if not hl then return end
+	local c; c = mouse.Button1Down:Connect(function()
+		if mouse.Target then
+			Core:FireServer("Tools","Add",hl,mouse.Target)
+			c:Disconnect()
+		end
+	end)
+end)
+
+-- Delete Tool
+btnDelete.MouseButton1Click:Connect(function()
+	if player.Backpack:FindFirstChild("DeleteTool") then return end
+	local tool = Instance.new("Tool")
+	tool.Name = "DeleteTool"
+	tool.RequiresHandle = false
+	tool.Parent = player.Backpack
+
+	tool.Activated:Connect(function()
+		local t = mouse.Target
+		if t and not t:IsDescendantOf(player.Character) then
+			Core:FireServer("Tools","Remove",t)
+		end
+	end)
+end)
+
+-- ================= Delete Clothes =================
+local function deleteClothes(char)
+	for _,v in ipairs(char:GetChildren()) do
+		if v:IsA("Shirt") or v:IsA("Pants") or v:IsA("ShirtGraphic") then
+			Core:FireServer("Tools","Remove",v)
+		end
+	end
+end
+
+-- Delete Cloth All (except you)
+btnClothAll.MouseButton1Click:Connect(function()
+	for _,plr in ipairs(Players:GetPlayers()) do
+		if plr ~= player and plr.Character then
+			deleteClothes(plr.Character)
+		end
+	end
+end)
+
+-- Delete Near Cloth (4 meters)
+btnClothNear.MouseButton1Click:Connect(function()
+	local myChar = player.Character
+	local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+	if not myRoot then return end
+
+	for _,plr in ipairs(Players:GetPlayers()) do
+		if plr ~= player and plr.Character then
+			local root = plr.Character:FindFirstChild("HumanoidRootPart")
+			if root and (root.Position - myRoot.Position).Magnitude <= 4 then
+				deleteClothes(plr.Character)
+			end
+		end
+	end
+end)
+
+-- ================= Spam Throw =================
+btnSpam.MouseButton1Click:Connect(function()
+	spamFrame.Visible = not spamFrame.Visible
+end)
+
+local spamming = false
+spamOn.MouseButton1Click:Connect(function()
+	spamming = true
+	task.spawn(function()
+		while spamming do
+			local tool = player.Character and player.Character:FindFirstChildOfClass("Tool")
+			if tool then
+				for i = 1, 5 do
+					Core:FireServer("Throw_Prop", tool, 90, 0.5, 5)
+				end
+			end
+			task.wait(0.5)
+		end
+	end)
+end)
+
+spamOff.MouseButton1Click:Connect(function()
+	spamming = false
+end)
